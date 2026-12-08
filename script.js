@@ -240,9 +240,16 @@
       if (el) el.textContent = text;
     };
 
-    setText('serviceTitleDisplay', currentSettings.service_title);
-    setText('serviceSubtitleDisplay', currentSettings.service_subtitle);
-    setText('briefingNoticeDisplay', currentSettings.briefing_notice);
+    const normalizedTitle = String(currentSettings.service_title || '').replace(/^107p\b/, '100p 내외');
+    const normalizedSubtitle = String(currentSettings.service_subtitle || '').replace('우리 법인을 어떻게', '대표님의 법인을 어떻게');
+    const normalizedNotice = String(currentSettings.briefing_notice || '').replace(
+      '사업자등록증 업로드만으로 간편 신청',
+      '대표자 성함·휴대전화·사업자등록증 접수'
+    );
+
+    setText('serviceTitleDisplay', normalizedTitle);
+    setText('serviceSubtitleDisplay', normalizedSubtitle);
+    setText('briefingNoticeDisplay', normalizedNotice);
     setText('managerDisplay', `${currentSettings.manager_name} · ${formattedPhone}`);
     setText('footerManagerName', currentSettings.manager_name);
     setText('footerOfficeAddress', currentSettings.office_address);
@@ -457,7 +464,7 @@
       if (!eligibilityAlert) return;
       if (selected === 'under1year') {
         eligibilityAlert.textContent =
-          '죄송합니다. 107p 정밀 재무·가치평가 리포트는 최소 1개 사업연도 결산 재무제표가 있는 설립 1년 이상 법인사업자만 산출 가능합니다.';
+          '죄송합니다. 100p 내외 정밀 재무·가치평가 리포트는 최소 1개 사업연도 결산 재무제표가 있는 설립 1년 이상 법인사업자만 산출 가능합니다.';
         eligibilityAlert.className = 'eligibility-alert blocked';
       } else {
         eligibilityAlert.textContent = '';
@@ -505,7 +512,7 @@
 
       if (corpAgeVal !== 'over1year') {
         updateEligibilityUI();
-        showFormError('본 107p 정밀 진단 리포트는 결산 재무제표를 보유한 설립 1년 이상 법인사업자만 신청 가능합니다.');
+        showFormError('본 100p 내외 정밀 진단 리포트는 결산 재무제표를 보유한 설립 1년 이상 법인사업자만 신청 가능합니다.');
         return;
       }
 

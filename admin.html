@@ -301,7 +301,7 @@
           consent_completed: true,
           is_contacted: true,
           status: '브리핑확정',
-          memo: '삼성생명 분석 동의 완료, 107p 리포트 출력 준비 완료 (목요일 10시 방문)',
+          memo: '삼성생명 분석 동의 완료, 100p 내외 리포트 출력 준비 완료 (목요일 10시 방문)',
           created_at: new Date(Date.now() - 86400000).toISOString(),
         },
       ];
@@ -727,7 +727,7 @@
           `N:${item.ceo_name};;;;`,
           `ORG:${item.company_name}`,
           `TEL;TYPE=CELL:${item.phone}`,
-          `NOTE:107p 리포트 신청 | 지역: ${item.briefing_region || '-'} | 관심: ${item.interest_topics || '-'}`,
+          `NOTE:100p 내외 리포트 신청 | 지역: ${item.briefing_region || '-'} | 관심: ${item.interest_topics || '-'}`,
           'END:VCARD',
         ].join('\r\n');
 
