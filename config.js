@@ -28,7 +28,7 @@ window.APP_CONFIG = {
     service_subtitle:
       '은행·신용평가기관 등 외부에서는 대표님의 법인을 어떻게 보고 있을까요? 13개 핵심 영역 분석 리포트를 제작해 직접 방문 브리핑해 드립니다.',
     briefing_notice:
-      '설립 1년 이상 법인 대상 · 대표자 성함·휴대전화·사업자등록증 접수 · 분석 전산 활용 외 보험 상품 권유 일절 없음',
+      '설립 1년 이상 법인 대상 · 대표자 성함·휴대전화·사업자등록증 접수 · 1차 순수 진단 브리핑(일방적 가입 강요 없음)',
     manager_name: '김지훈 팀장',
     manager_phone: '010-4558-1663',
     manager_email: 'gfc.manager@samsunglife.com',

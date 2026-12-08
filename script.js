@@ -242,10 +242,9 @@
 
     const normalizedTitle = String(currentSettings.service_title || '').replace(/^107p\b/, '100p 내외');
     const normalizedSubtitle = String(currentSettings.service_subtitle || '').replace('우리 법인을 어떻게', '대표님의 법인을 어떻게');
-    const normalizedNotice = String(currentSettings.briefing_notice || '').replace(
-      '사업자등록증 업로드만으로 간편 신청',
-      '대표자 성함·휴대전화·사업자등록증 접수'
-    );
+    const normalizedNotice = String(currentSettings.briefing_notice || '')
+      .replace('사업자등록증 업로드만으로 간편 신청', '대표자 성함·휴대전화·사업자등록증 접수')
+      .replace('분석 전산 활용 외 보험 상품 권유 일절 없음', '1차 순수 진단 브리핑(일방적 가입 강요 없음)');
 
     setText('serviceTitleDisplay', normalizedTitle);
     setText('serviceSubtitleDisplay', normalizedSubtitle);
