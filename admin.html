@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>관리자 센터 | 법인 재무진단 리포트 관리 (report.mycard.co.kr)</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-body">
+
+  <!-- ==================== 1. 로그인 화면 ==================== -->
+  <section class="admin-login-wrap" id="loginView">
+    <div class="admin-login-card">
+      <span class="brand-badge">REPORT ADMIN</span>
+      <h1>법인 리포트 신청 관리자 로그인</h1>
+      <p>법인 재무진단 리포트 신청자·사업자등록증·동의 진행상태 관리 시스템입니다.</p>
+
+      <div class="admin-alert" id="configWarningBanner" style="display: none;">
+        <strong>[로컬 테스트 모드]</strong> 아직 <code>config.js</code>에 Supabase 키가 입력되지 않았습니다.<br>
+        임시 계정 <strong>gfc.manager@samsunglife.com</strong> / <strong>115599</strong> 로 로그인하거나 아래 미리보기 버튼을 눌러 입장하세요.
+      </div>
+
+      <div class="form-error" id="loginError" role="alert"></div>
+
+      <form id="loginForm" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="adminEmail">관리자 이메일</label>
+          <input
+            type="email"
+            id="adminEmail"
+            class="form-control"
+            placeholder="gfc.manager@samsunglife.com"
+            autocomplete="username"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="adminPassword">비밀번호</label>
+          <input
+            type="password"
+            id="adminPassword"
+            class="form-control"
+            placeholder="비밀번호 입력"
+            autocomplete="current-password"
+            required
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">
+          관리자 로그인
+        </button>
+      </form>
+
+      <button
+        type="button"
+        class="btn btn-outline btn-block"
+        id="demoModeBtn"
+        style="margin-top: 10px; display: none;"
+      >
+        데모 데이터로 관리자 UI 미리보기
+      </button>
+
+      <div style="margin-top: 18px; text-align: center;">
+        <a href="index.html" style="font-size: 0.85rem; color: var(--text-muted); text-decoration: underline;">
+          ← 리포트 신청 랜딩페이지로 돌아가기
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. 관리자 대시보드 ==================== -->
+  <div id="dashboardView" style="display: none;">
+    <!-- Sticky Header -->
+    <header class="admin-header">
+      <div class="container admin-header-inner">
+        <div class="brand-logo">
+          <span class="brand-badge">REPORT</span>
+          <span class="brand-title">
+            <strong>법인 리포트 신청 관리</strong>
+            <span id="adminUserEmail">관리자</span>
+          </span>
+        </div>
+
+        <div class="admin-header-actions">
+          <a href="index.html" class="btn btn-outline-light btn-sm">사이트 보기</a>
+          <button type="button" class="btn btn-outline-light btn-sm" id="logoutBtn">로그아웃</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tabs Bar -->
+    <div class="admin-tabs-bar">
+      <div class="container">
+        <div class="admin-tabs" role="tablist">
+          <button type="button" class="admin-tab-btn active" role="tab" aria-selected="true" data-admin-tab="requests">
+            리포트 신청자 관리
+          </button>
+          <button type="button" class="admin-tab-btn" role="tab" aria-selected="false" data-admin-tab="settings">
+            운영 안내 · 담당자 설정
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="container admin-main">
+      <div class="admin-alert" id="demoNoticeBar" style="display: none;">
+        [데모 미리보기 모드] config.js에 Supabase URL/Key를 설정하면 실제 DB·Storage와 동기화됩니다.
+      </div>
+
+      <!-- ===== TAB 1: 리포트 신청자 관리 ===== -->
+      <section class="admin-panel active" id="panelRequests" aria-label="리포트 신청자 관리">
+        <!-- KPI Summary (4 Cards) -->
+        <div class="admin-kpi-grid">
+          <div class="kpi-card">
+            <span>전체 신청</span>
+            <strong id="kpiTotal">0</strong>
+          </div>
+          <div class="kpi-card highlight">
+            <span>신규 · 미연락</span>
+            <strong id="kpiUncontacted">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span>동의완료 · 분석중</span>
+            <strong id="kpiConsentDone">0</strong>
+          </div>
+          <div class="kpi-card success">
+            <span>브리핑 확정 · 완료</span>
+            <strong id="kpiBriefing">0</strong>
+          </div>
+        </div>
+
+        <!-- Filter & Action Toolbar -->
+        <div class="admin-toolbar">
+          <div class="admin-toolbar-row">
+            <div class="filter-chips" style="margin-bottom: 0;" id="reqFilterChips">
+              <button type="button" class="chip-btn active" data-req-filter="all">전체</button>
+              <button type="button" class="chip-btn" data-req-filter="uncontacted">미연락만</button>
+              <button type="button" class="chip-btn" data-req-filter="need_consent">동의 대기</button>
+              <button type="button" class="chip-btn" data-req-filter="analyzing">동의완료·분석중</button>
+              <button type="button" class="chip-btn" data-req-filter="briefing">리포트·브리핑</button>
+              <button type="button" class="chip-btn" data-req-filter="보류">보류</button>
+            </div>
+          </div>
+
+          <div class="admin-toolbar-row">
+            <input
+              type="search"
+              id="reqSearchInput"
+              class="admin-search"
+              placeholder="법인명, 대표자명, 연락처, 지역, 관심항목, 메모 검색..."
+              aria-label="신청자 검색"
+            >
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline btn-sm" id="refreshReqsBtn">새로고침</button>
+              <button type="button" class="btn btn-navy btn-sm" id="exportCsvBtn">엑셀(CSV) 다운로드</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile View: Card List (<= 768px) -->
+        <div class="admin-card-list" id="mobileRequestList"></div>
+
+        <!-- Desktop View: Table (> 768px) -->
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>접수일시</th>
+                <th>법인명 / 대표자</th>
+                <th>연락처 / 지역</th>
+                <th>사업자등록증</th>
+                <th>진행 체크 (연락·동의)</th>
+                <th>진행상태</th>
+                <th>상담 메모</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody id="desktopRequestTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===== TAB 2: 운영 안내 · 담당자 설정 ===== -->
+      <section class="admin-panel" id="panelSettings" aria-label="운영 안내 및 담당자 설정">
+        <div class="admin-section-card">
+          <h2>서비스 안내 문구 &amp; 전담 담당자 연락처</h2>
+          <form id="reportSettingsForm">
+            <div class="form-group">
+              <label class="form-label" for="setServiceTitle">서비스 타이틀</label>
+              <input type="text" id="setServiceTitle" class="form-control" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="setServiceSubtitle">서비스 부제목</label>
+              <textarea id="setServiceSubtitle" class="form-textarea" required></textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="setBriefingNotice">신청서 상단 안내 문구</label>
+              <input type="text" id="setBriefingNotice" class="form-control" required>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+              <div class="form-group">
+                <label class="form-label" for="setManagerName">전담 담당자명</label>
+                <input type="text" id="setManagerName" class="form-control" placeholder="김지훈 팀장" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setManagerPhone">담당자 휴대전화</label>
+                <input type="tel" id="setManagerPhone" class="form-control" placeholder="010-4558-1663" maxlength="13" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setManagerEmail">담당자 이메일</label>
+                <input type="email" id="setManagerEmail" class="form-control" placeholder="gfc.manager@samsunglife.com" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="setOfficeAddress">지점 주소</label>
+              <input type="text" id="setOfficeAddress" class="form-control" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="saveSettingsBtn">설정 저장하기</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="adminToast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const cfg = window.APP_CONFIG || {};
+      const STORAGE_BUCKET = cfg.STORAGE_BUCKET || 'biz-licenses';
+      const { client: supabaseClient, isConfigured } = window.createAppSupabaseClient
+        ? window.createAppSupabaseClient()
+        : { client: null, isConfigured: false };
+
+      const STATUS_OPTIONS = [
+        '신규접수',
+        '동의알림톡발송',
+        '동의완료·분석중',
+        '리포트완료',
+        '브리핑확정',
+        '브리핑완료',
+        '보류',
+      ];
+
+      let isDemoMode = false;
+      let requests = [];
+      let reportSettings = Object.assign({}, cfg.DEFAULT_REPORT_SETTINGS);
+      let currentFilter = 'all';
+      let currentSearch = '';
+
+      /* ---------- Demo Sample Data (config.js 미설정 시 UI 테스트용) ---------- */
+      const DEMO_REQUESTS = [
+        {
+          id: 201,
+          company_name: '(주)한빛정밀',
+          ceo_name: '박성호',
+          phone: '010-3456-7890',
+          corp_age_confirmed: true,
+          briefing_region: '경기도',
+          preferred_time: '평일 오후 (13:30~17:30)',
+          interest_topics: '기업재무·신용평가, 가지급금·차명주식',
+          license_file_path: 'demo/hanbit_license.pdf',
+          license_file_name: '한빛정밀_사업자등록증.pdf',
+          license_file_type: 'application/pdf',
+          license_file_size: 421880,
+          consent_sent: false,
+          consent_completed: false,
+          is_contacted: false,
+          status: '신규접수',
+          memo: '은행 여신 한도 증액 앞두고 외부 평가 지표 확인 희망',
+          created_at: new Date().toISOString(),
+        },
+        {
+          id: 202,
+          company_name: '(주)서진메디칼',
+          ceo_name: '이정민',
+          phone: '010-7788-2211',
+          corp_age_confirmed: true,
+          briefing_region: '서울특별시',
+          preferred_time: '평일 오전 (09:30~12:00)',
+          interest_topics: '기업가치평가, 가업승계·정관정비',
+          license_file_path: 'demo/seojin_license.jpg',
+          license_file_name: '서진메디칼_사업자등록증.jpg',
+          license_file_type: 'image/jpeg',
+          license_file_size: 892104,
+          consent_sent: true,
+          consent_completed: true,
+          is_contacted: true,
+          status: '브리핑확정',
+          memo: '삼성생명 분석 동의 완료, 107p 리포트 출력 준비 완료 (목요일 10시 방문)',
+          created_at: new Date(Date.now() - 86400000).toISOString(),
+        },
+      ];
+
+      /* ---------- Utilities ---------- */
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function cleanDigits(str) {
+        return String(str || '').replace(/[^0-9]/g, '');
+      }
+
+      function formatKoreanPhone(value) {
+        const digits = cleanDigits(value).slice(0, 11);
+        if (digits.length <= 3) return digits;
+        if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+        if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+        return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7, 11)}`;
+      }
+
+      function formatDateTime(iso) {
+        if (!iso) return '-';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${min}`;
+      }
+
+      function formatFileSize(bytes) {
+        if (!bytes || bytes <= 0) return '';
+        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('adminToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = `toast show ${type || ''}`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('show');
+        }, 2600);
+      }
+
+      function showLoginError(msg) {
+        const el = document.getElementById('loginError');
+        if (!el) return;
+        if (!msg) {
+          el.textContent = '';
+          el.classList.remove('show');
+          return;
+        }
+        el.textContent = msg;
+        el.classList.add('show');
+      }
+
+      /* ---------- Auth & Views ---------- */
+      function showDashboard(emailLabel) {
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('dashboardView').style.display = 'block';
+        document.getElementById('adminUserEmail').textContent = emailLabel || '관리자';
+        document.getElementById('demoNoticeBar').style.display = isDemoMode ? 'block' : 'none';
+        loadAllAdminData();
+      }
+
+      function showLogin() {
+        document.getElementById('dashboardView').style.display = 'none';
+        document.getElementById('loginView').style.display = 'flex';
+      }
+
+      async function initAuth() {
+        if (!isConfigured || !supabaseClient) {
+          document.getElementById('configWarningBanner').style.display = 'block';
+          document.getElementById('demoModeBtn').style.display = 'block';
+          return;
+        }
+
+        try {
+          const { data } = await supabaseClient.auth.getSession();
+          if (data && data.session && data.session.user) {
+            showDashboard(data.session.user.email);
+          }
+        } catch (err) {
+          console.warn('[ADMIN] 세션 확인 오류:', err);
+        }
+      }
+
+      /* ---------- Load Data ---------- */
+      async function loadAllAdminData() {
+        if (isDemoMode || !isConfigured || !supabaseClient) {
+          if (!requests.length) {
+            requests = DEMO_REQUESTS.map((r) => Object.assign({}, r));
+          }
+          renderKPIs();
+          renderRequests();
+          fillSettingsForm();
+          return;
+        }
+
+        try {
+          const [reqsRes, settingsRes] = await Promise.all([
+            supabaseClient.from('report_requests').select('*').order('created_at', { ascending: false }),
+            supabaseClient.from('report_settings').select('*').eq('id', 1).maybeSingle(),
+          ]);
+
+          if (reqsRes.error) throw reqsRes.error;
+          requests = Array.isArray(reqsRes.data) ? reqsRes.data : [];
+
+          if (!settingsRes.error && settingsRes.data) {
+            reportSettings = Object.assign({}, cfg.DEFAULT_REPORT_SETTINGS, settingsRes.data);
+          }
+
+          renderKPIs();
+          renderRequests();
+          fillSettingsForm();
+        } catch (err) {
+          console.error('[ADMIN] 데이터 로드 오류:', err);
+          showToast('데이터를 불러오지 못했습니다. SQL 스키마 실행 및 권한을 확인하세요.', 'error');
+        }
+      }
+
+      /* ---------- KPIs & Filtering ---------- */
+      function renderKPIs() {
+        const total = requests.length;
+        const uncontacted = requests.filter((r) => !r.is_contacted).length;
+        const consentDone = requests.filter((r) => r.consent_completed).length;
+        const briefing = requests.filter((r) => r.status === '브리핑확정' || r.status === '브리핑완료').length;
+
+        document.getElementById('kpiTotal').textContent = String(total);
+        document.getElementById('kpiUncontacted').textContent = String(uncontacted);
+        document.getElementById('kpiConsentDone').textContent = String(consentDone);
+        document.getElementById('kpiBriefing').textContent = String(briefing);
+      }
+
+      function getFilteredRequests() {
+        const q = currentSearch.trim().toLowerCase();
+        return requests.filter((item) => {
+          if (currentFilter === 'uncontacted' && item.is_contacted) return false;
+          if (currentFilter === 'need_consent' && item.consent_completed) return false;
+          if (currentFilter === 'analyzing' && item.status !== '동의완료·분석중') return false;
+          if (
+            currentFilter === 'briefing' &&
+            !['리포트완료', '브리핑확정', '브리핑완료'].includes(item.status)
+          ) {
+            return false;
+          }
+          if (currentFilter === '보류' && item.status !== '보류') return false;
+
+          if (q) {
+            const hay = [
+              item.company_name,
+              item.ceo_name,
+              item.phone,
+              item.briefing_region,
+              item.preferred_time,
+              item.interest_topics,
+              item.license_file_name,
+              item.status,
+              item.memo,
+            ]
+              .join(' ')
+              .toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function statusOptionsHtml(selected) {
+        return STATUS_OPTIONS.map(
+          (st) => `<option value="${escapeHtml(st)}" ${st === selected ? 'selected' : ''}>${escapeHtml(st)}</option>`
+        ).join('');
+      }
+
+      function statusPillClass(status) {
+        if (status === '브리핑확정' || status === '브리핑완료' || status === '리포트완료') return 'done';
+        if (status === '보류') return 'hold';
+        return '';
+      }
+
+      /* ---------- Render Mobile Cards & Desktop Table ---------- */
+      function renderRequests() {
+        const filtered = getFilteredRequests();
+        const mobileEl = document.getElementById('mobileRequestList');
+        const desktopEl = document.getElementById('desktopRequestTableBody');
+
+        if (filtered.length === 0) {
+          mobileEl.innerHTML = '<div class="empty-state">조건에 해당하는 리포트 신청 내역이 없습니다.</div>';
+          desktopEl.innerHTML =
+            '<tr><td colspan="8" style="text-align:center; padding:34px; color:var(--text-muted);">조건에 해당하는 리포트 신청 내역이 없습니다.</td></tr>';
+          return;
+        }
+
+        // Mobile Cards
+        mobileEl.innerHTML = filtered
+          .map((item) => {
+            const telDigits = cleanDigits(item.phone);
+            const isDone = item.status === '브리핑완료' || item.status === '브리핑확정';
+            return `
+              <article class="applicant-card ${isDone ? 'completed' : ''}" data-req-id="${item.id}">
+                <div class="applicant-card-top">
+                  <div>
+                    <div class="applicant-name-line">
+                      <span class="applicant-name">${escapeHtml(item.company_name)}</span>
+                      <span class="status-pill ${statusPillClass(item.status)}">${escapeHtml(item.status)}</span>
+                    </div>
+                    <div class="applicant-meta">대표자: <strong>${escapeHtml(item.ceo_name)}</strong> · 접수 ${escapeHtml(formatDateTime(item.created_at))}</div>
+                  </div>
+                  <a href="tel:${escapeHtml(telDigits)}" class="phone-call-link">📞 ${escapeHtml(item.phone)}</a>
+                </div>
+
+                <div class="applicant-info-row">
+                  <span>📍 ${escapeHtml(item.briefing_region || '-')}</span>
+                  <span>🕒 ${escapeHtml(item.preferred_time || '-')}</span>
+                  <span>📌 ${escapeHtml(item.interest_topics || '전체 13개 영역')}</span>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="license-file-btn" data-action="view-license" data-id="${item.id}">
+                    📄 사업자등록증 열람 (${escapeHtml(formatFileSize(item.license_file_size) || '파일')})
+                  </button>
+                  <span style="font-size:0.78rem; color:var(--text-muted); word-break:break-all;">${escapeHtml(item.license_file_name)}</span>
+                </div>
+
+                <div class="consent-toggle-row">
+                  <label class="contact-toggle ${item.is_contacted ? 'checked' : ''}">
+                    <input type="checkbox" data-action="toggle-field" data-field="is_contacted" data-id="${item.id}" ${item.is_contacted ? 'checked' : ''}>
+                    연락완료
+                  </label>
+                  <label class="contact-toggle ${item.consent_sent ? 'checked' : ''}">
+                    <input type="checkbox" data-action="toggle-field" data-field="consent_sent" data-id="${item.id}" ${item.consent_sent ? 'checked' : ''}>
+                    동의알림톡 발송
+                  </label>
+                  <label class="contact-toggle ${item.consent_completed ? 'checked' : ''}">
+                    <input type="checkbox" data-action="toggle-field" data-field="consent_completed" data-id="${item.id}" ${item.consent_completed ? 'checked' : ''}>
+                    동의완료
+                  </label>
+                </div>
+
+                <select class="status-select" data-action="change-status" data-id="${item.id}" aria-label="진행상태 선택">
+                  ${statusOptionsHtml(item.status)}
+                </select>
+
+                <div class="memo-row">
+                  <textarea class="memo-input" rows="2" placeholder="상담·브리핑 메모 입력..." data-memo-for="${item.id}">${escapeHtml(item.memo || '')}</textarea>
+                  <button type="button" class="btn btn-outline btn-sm" data-action="save-memo" data-id="${item.id}">메모 저장</button>
+                </div>
+
+                <div class="applicant-actions-row">
+                  <button type="button" class="btn btn-navy btn-sm" data-action="download-vcf" data-id="${item.id}">연락처 저장(.vcf)</button>
+                  <button type="button" class="btn btn-danger-outline btn-sm" data-action="delete-req" data-id="${item.id}">삭제(서류파기)</button>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+
+        // Desktop Table
+        desktopEl.innerHTML = filtered
+          .map((item) => {
+            const telDigits = cleanDigits(item.phone);
+            const isDone = item.status === '브리핑완료' || item.status === '브리핑확정';
+            return `
+              <tr class="${isDone ? 'completed-row' : ''}" data-req-id="${item.id}">
+                <td style="white-space:nowrap;">${escapeHtml(formatDateTime(item.created_at))}</td>
+                <td>
+                  <strong style="color:var(--navy-deep); display:block;">${escapeHtml(item.company_name)}</strong>
+                  <span style="font-size:0.81rem; color:var(--text-secondary);">대표 ${escapeHtml(item.ceo_name)}</span>
+                  <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(item.interest_topics || '')}</div>
+                </td>
+                <td>
+                  <a href="tel:${escapeHtml(telDigits)}" style="color:var(--blue-cta); font-weight:800; display:block; white-space:nowrap;">${escapeHtml(item.phone)}</a>
+                  <span style="font-size:0.79rem; color:var(--text-secondary);">${escapeHtml(item.briefing_region || '-')} · ${escapeHtml(item.preferred_time || '')}</span>
+                </td>
+                <td>
+                  <button type="button" class="license-file-btn" data-action="view-license" data-id="${item.id}">
+                    📄 서류 열람
+                  </button>
+                  <div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(item.license_file_name)}">
+                    ${escapeHtml(item.license_file_name)}
+                  </div>
+                </td>
+                <td>
+                  <div style="display:flex; flex-direction:column; gap:5px;">
+                    <label class="contact-toggle ${item.is_contacted ? 'checked' : ''}" style="padding:4px 8px; font-size:0.77rem;">
+                      <input type="checkbox" data-action="toggle-field" data-field="is_contacted" data-id="${item.id}" ${item.is_contacted ? 'checked' : ''}>
+                      연락완료
+                    </label>
+                    <label class="contact-toggle ${item.consent_sent ? 'checked' : ''}" style="padding:4px 8px; font-size:0.77rem;">
+                      <input type="checkbox" data-action="toggle-field" data-field="consent_sent" data-id="${item.id}" ${item.consent_sent ? 'checked' : ''}>
+                      알림톡발송
+                    </label>
+                    <label class="contact-toggle ${item.consent_completed ? 'checked' : ''}" style="padding:4px 8px; font-size:0.77rem;">
+                      <input type="checkbox" data-action="toggle-field" data-field="consent_completed" data-id="${item.id}" ${item.consent_completed ? 'checked' : ''}>
+                      동의완료
+                    </label>
+                  </div>
+                </td>
+                <td>
+                  <select class="status-select" data-action="change-status" data-id="${item.id}" aria-label="진행상태">
+                    ${statusOptionsHtml(item.status)}
+                  </select>
+                </td>
+                <td class="memo-cell">
+                  <div class="memo-row">
+                    <textarea class="memo-input" rows="2" placeholder="메모 입력" data-memo-for="${item.id}">${escapeHtml(item.memo || '')}</textarea>
+                    <button type="button" class="btn btn-outline btn-sm" data-action="save-memo" data-id="${item.id}">저장</button>
+                  </div>
+                </td>
+                <td style="white-space:nowrap;">
+                  <div style="display:flex; flex-direction:column; gap:6px;">
+                    <button type="button" class="btn btn-navy btn-sm" data-action="download-vcf" data-id="${item.id}">연락처(.vcf)</button>
+                    <button type="button" class="btn btn-danger-outline btn-sm" data-action="delete-req" data-id="${item.id}">삭제·파기</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      /* ---------- Update / View License / Delete ---------- */
+      async function updateRequestFields(id, patch, successMsg) {
+        const target = requests.find((r) => String(r.id) === String(id));
+        if (!target) return;
+
+        if (!isDemoMode && isConfigured && supabaseClient) {
+          const { error } = await supabaseClient
+            .from('report_requests')
+            .update(patch)
+            .eq('id', target.id);
+
+          if (error) {
+            console.error('[ADMIN] 업데이트 실패:', error);
+            showToast('저장에 실패했습니다. 다시 시도해 주세요.', 'error');
+            return;
+          }
+        }
+
+        Object.assign(target, patch);
+        renderKPIs();
+        renderRequests();
+        if (successMsg) showToast(successMsg, 'success');
+      }
+
+      async function viewLicenseFile(id) {
+        const target = requests.find((r) => String(r.id) === String(id));
+        if (!target) return;
+
+        if (isDemoMode || !isConfigured || !supabaseClient) {
+          showToast(`[데모] 파일명: ${target.license_file_name} (Supabase 연결 시 보안 링크 열림)`, 'success');
+          return;
+        }
+
+        try {
+          // 5분(300초) 유효 비공개 서명 URL 발급
+          const { data, error } = await supabaseClient.storage
+            .from(STORAGE_BUCKET)
+            .createSignedUrl(target.license_file_path, 300);
+
+          if (error || !data || !data.signedUrl) {
+            throw error || new Error('서명 URL 발급 실패');
+          }
+
+          window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+        } catch (err) {
+          console.error('[ADMIN] 사업자등록증 열람 오류:', err);
+          showToast('사업자등록증 파일을 열 수 없습니다. 파일 경로 또는 Storage 권한을 확인하세요.', 'error');
+        }
+      }
+
+      async function deleteRequestAndFile(id) {
+        const target = requests.find((r) => String(r.id) === String(id));
+        if (!target) return;
+        const ok = window.confirm(
+          `[${target.company_name} / ${target.ceo_name}] 신청 내역과 업로드된 사업자등록증 파일을 완전히 삭제(파기)하시겠습니까?`
+        );
+        if (!ok) return;
+
+        if (!isDemoMode && isConfigured && supabaseClient) {
+          if (target.license_file_path) {
+            await supabaseClient.storage
+              .from(STORAGE_BUCKET)
+              .remove([target.license_file_path])
+              .catch((e) => console.warn('[ADMIN] Storage 파일 삭제 경고:', e));
+          }
+
+          const { error } = await supabaseClient
+            .from('report_requests')
+            .delete()
+            .eq('id', target.id);
+
+          if (error) {
+            showToast('삭제에 실패했습니다.', 'error');
+            return;
+          }
+        }
+
+        requests = requests.filter((r) => String(r.id) !== String(id));
+        renderKPIs();
+        renderRequests();
+        showToast('신청 내역과 사업자등록증 파일이 완전 파기되었습니다.', 'success');
+      }
+
+      function downloadVcf(id) {
+        const item = requests.find((r) => String(r.id) === String(id));
+        if (!item) return;
+        const vcf = [
+          'BEGIN:VCARD',
+          'VERSION:3.0',
+          `FN:${item.ceo_name} 대표 (${item.company_name})`,
+          `N:${item.ceo_name};;;;`,
+          `ORG:${item.company_name}`,
+          `TEL;TYPE=CELL:${item.phone}`,
+          `NOTE:107p 리포트 신청 | 지역: ${item.briefing_region || '-'} | 관심: ${item.interest_topics || '-'}`,
+          'END:VCARD',
+        ].join('\r\n');
+
+        const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${item.company_name}_${item.ceo_name}.vcf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('대표자 연락처(.vcf)를 저장했습니다.', 'success');
+      }
+
+      function exportCsv() {
+        const rows = getFilteredRequests();
+        if (!rows.length) {
+          showToast('내보낼 신청 데이터가 없습니다.', 'error');
+          return;
+        }
+        const headers = [
+          '접수일시',
+          '법인명',
+          '대표자명',
+          '연락처',
+          '방문희망지역',
+          '희망시간',
+          '관심영역',
+          '사업자등록증파일명',
+          '연락완료',
+          '동의알림톡발송',
+          '동의완료',
+          '진행상태',
+          '메모',
+        ];
+        const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+        const lines = [headers.map(escapeCsv).join(',')];
+        rows.forEach((r) => {
+          lines.push(
+            [
+              formatDateTime(r.created_at),
+              r.company_name,
+              r.ceo_name,
+              r.phone,
+              r.briefing_region,
+              r.preferred_time,
+              r.interest_topics,
+              r.license_file_name,
+              r.is_contacted ? 'Y' : 'N',
+              r.consent_sent ? 'Y' : 'N',
+              r.consent_completed ? 'Y' : 'N',
+              r.status,
+              r.memo,
+            ]
+              .map(escapeCsv)
+              .join(',')
+          );
+        });
+
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `report_requests_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('엑셀(CSV) 파일을 다운로드했습니다.', 'success');
+      }
+
+      /* ---------- Settings Form ---------- */
+      function fillSettingsForm() {
+        document.getElementById('setServiceTitle').value = reportSettings.service_title || '';
+        document.getElementById('setServiceSubtitle').value = reportSettings.service_subtitle || '';
+        document.getElementById('setBriefingNotice').value = reportSettings.briefing_notice || '';
+        document.getElementById('setManagerName').value = reportSettings.manager_name || '';
+        document.getElementById('setManagerPhone').value = reportSettings.manager_phone || '';
+        document.getElementById('setManagerEmail').value = reportSettings.manager_email || '';
+        document.getElementById('setOfficeAddress').value = reportSettings.office_address || '';
+      }
+
+      async function saveSettings(e) {
+        e.preventDefault();
+        const updated = {
+          id: 1,
+          service_title: document.getElementById('setServiceTitle').value.trim(),
+          service_subtitle: document.getElementById('setServiceSubtitle').value.trim(),
+          briefing_notice: document.getElementById('setBriefingNotice').value.trim(),
+          manager_name: document.getElementById('setManagerName').value.trim(),
+          manager_phone: formatKoreanPhone(document.getElementById('setManagerPhone').value.trim()),
+          manager_email: document.getElementById('setManagerEmail').value.trim(),
+          office_address: document.getElementById('setOfficeAddress').value.trim(),
+        };
+
+        if (!isDemoMode && isConfigured && supabaseClient) {
+          const { error } = await supabaseClient
+            .from('report_settings')
+            .upsert([updated], { onConflict: 'id' });
+
+          if (error) {
+            console.error('[ADMIN] 설정 저장 오류:', error);
+            showToast('설정 저장에 실패했습니다.', 'error');
+            return;
+          }
+        }
+
+        reportSettings = Object.assign({}, reportSettings, updated);
+        fillSettingsForm();
+        showToast('서비스 안내 및 담당자 정보가 저장되었습니다.', 'success');
+      }
+
+      /* ---------- Event Delegation ---------- */
+      function bindEvents() {
+        // Login Form
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          showLoginError('');
+          const email = document.getElementById('adminEmail').value.trim();
+          const password = document.getElementById('adminPassword').value;
+
+          if (!email || !password) {
+            showLoginError('이메일과 비밀번호를 모두 입력해 주세요.');
+            return;
+          }
+
+          if (!isConfigured || !supabaseClient) {
+            if (email === 'gfc.manager@samsunglife.com' && password === '115599') {
+              isDemoMode = true;
+              showDashboard(`${email} (데모)`);
+              return;
+            }
+            showLoginError('로컬 데모 계정이 올바르지 않습니다.');
+            return;
+          }
+
+          const btn = document.getElementById('loginSubmitBtn');
+          btn.disabled = true;
+          btn.textContent = '로그인 확인 중...';
+
+          try {
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (error || !data?.user) {
+              throw error || new Error('로그인 실패');
+            }
+            isDemoMode = false;
+            showDashboard(data.user.email);
+          } catch (err) {
+            console.error('[ADMIN] 로그인 실패:', err);
+            showLoginError('이메일 또는 비밀번호가 올바르지 않습니다.');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '관리자 로그인';
+          }
+        });
+
+        document.getElementById('demoModeBtn').addEventListener('click', () => {
+          isDemoMode = true;
+          showDashboard('데모 관리자');
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+          if (!isDemoMode && isConfigured && supabaseClient) {
+            await supabaseClient.auth.signOut();
+          }
+          isDemoMode = false;
+          showLogin();
+        });
+
+        // Tabs
+        document.querySelectorAll('[data-admin-tab]').forEach((tabBtn) => {
+          tabBtn.addEventListener('click', () => {
+            const key = tabBtn.getAttribute('data-admin-tab');
+            document.querySelectorAll('[data-admin-tab]').forEach((b) => {
+              const active = b === tabBtn;
+              b.classList.toggle('active', active);
+              b.setAttribute('aria-selected', String(active));
+            });
+            document.getElementById('panelRequests').classList.toggle('active', key === 'requests');
+            document.getElementById('panelSettings').classList.toggle('active', key === 'settings');
+          });
+        });
+
+        // Filter chips
+        document.querySelectorAll('#reqFilterChips [data-req-filter]').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            currentFilter = chip.getAttribute('data-req-filter');
+            document.querySelectorAll('#reqFilterChips .chip-btn').forEach((c) => {
+              c.classList.toggle('active', c === chip);
+            });
+            renderRequests();
+          });
+        });
+
+        document.getElementById('reqSearchInput').addEventListener('input', (e) => {
+          currentSearch = e.target.value;
+          renderRequests();
+        });
+
+        document.getElementById('refreshReqsBtn').addEventListener('click', () => {
+          loadAllAdminData();
+          showToast('최신 신청 목록을 불러왔습니다.');
+        });
+
+        document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+        document.getElementById('reportSettingsForm').addEventListener('submit', saveSettings);
+        document.getElementById('setManagerPhone').addEventListener('input', (e) => {
+          e.target.value = formatKoreanPhone(e.target.value);
+        });
+
+        // Delegated actions inside request list & table
+        const panel = document.getElementById('panelRequests');
+        panel.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const id = btn.getAttribute('data-id');
+
+          if (action === 'view-license') {
+            viewLicenseFile(id);
+          } else if (action === 'save-memo') {
+            const container = btn.closest('[data-req-id]');
+            const textarea = container ? container.querySelector(`[data-memo-for="${id}"]`) : null;
+            const memo = textarea ? textarea.value.trim() : '';
+            updateRequestFields(id, { memo }, '상담 메모가 저장되었습니다.');
+          } else if (action === 'download-vcf') {
+            downloadVcf(id);
+          } else if (action === 'delete-req') {
+            deleteRequestAndFile(id);
+          }
+        });
+
+        panel.addEventListener('change', (e) => {
+          const el = e.target;
+          const action = el.getAttribute('data-action');
+          if (!action) return;
+          const id = el.getAttribute('data-id');
+
+          if (action === 'toggle-field') {
+            const field = el.getAttribute('data-field');
+            const checked = el.checked;
+            const patch = { [field]: checked };
+            if (field === 'consent_sent' && checked) {
+              const target = requests.find((r) => String(r.id) === String(id));
+              if (target && target.status === '신규접수') patch.status = '동의알림톡발송';
+            }
+            if (field === 'consent_completed' && checked) {
+              const target = requests.find((r) => String(r.id) === String(id));
+              if (target && ['신규접수', '동의알림톡발송'].includes(target.status)) {
+                patch.status = '동의완료·분석중';
+              }
+            }
+            updateRequestFields(id, patch, '진행 체크가 반영되었습니다.');
+          } else if (action === 'change-status') {
+            const status = el.value;
+            const patch = { status };
+            if (status === '동의알림톡발송') patch.consent_sent = true;
+            if (status === '동의완료·분석중') {
+              patch.consent_sent = true;
+              patch.consent_completed = true;
+            }
+            updateRequestFields(id, patch, `진행상태가 '${status}'(으)로 변경되었습니다.`);
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        bindEvents();
+        initAuth();
+      });
+    })();
+  </script>
+</body>
+</html>
